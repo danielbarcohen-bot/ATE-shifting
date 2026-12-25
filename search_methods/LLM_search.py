@@ -57,7 +57,10 @@ class LLMSearch:
         print("took: ", time.time() - start_time)
         sequence = json.loads(re.search(r'\[\s*{.*?}\s*\]', LLM_answer, re.DOTALL).group())
         df_transformed = apply_data_preparations_seq(df.copy(), list_seq_to_tuple_seq(sequence), transformations_dict)
-        print(f"ATE IS: {calculate_ate_linear_regression_lstsq(df_transformed, 'treatment', 'outcome', common_causes)}")
+        try:
+            print(f"ATE IS: {calculate_ate_linear_regression_lstsq(df_transformed, 'treatment', 'outcome', common_causes)}")
+        except Exception as e:
+            print(f"cant calculate ATE: {str(e)}")
         return LLM_answer
 
 # if __name__ == '__main__':

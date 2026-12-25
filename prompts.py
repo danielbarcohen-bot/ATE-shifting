@@ -4,11 +4,12 @@ from typing import List, Dict
 import numpy as np
 import pandas as pd
 
-from data_loader import TwinsDataLoader, LalondeDataLoader, IHDPDataLoader
+from data_loader import TwinsDataLoader, LalondeDataLoader, IHDPDataLoader, ACSDataLoader
 
 twins_data_set = TwinsDataLoader().load_data()
 lalonde_data_set = LalondeDataLoader().load_data()
 ihdp_data_set = IHDPDataLoader().load_data()
+acs_data_set = ACSDataLoader().load_data()
 
 SYSTEM_PROMPT_CLAUDE = """<task_description>
 You are a causal inference optimization assistant. Your goal is to steer the Average Treatment Effect (ATE) of a dataset toward a target value by selecting optimal data transformations.
@@ -271,6 +272,11 @@ FEW_SHOT_EXAMPLE_LALONDE = create_few_shot_example(lalonde_data_set, 1671, 2000,
     {'column': 'TABLE', 'operation': 'isolationForest'},
     {'column': 'age', 'operation': 'bin_equal_frequency_2'},
     {'column': 'education', 'operation': 'IQR'}
+])
+FEW_SHOT_EXAMPLE_ACS = create_few_shot_example(acs_data_set, 8774, 14500, 100, 'treatment', 'outcome', [
+    {"column": "TABLE", "operation": "drop_duplicates"},
+    {"column": "education", "operation": "zscore_clip_3"},
+    {"column": "Age", "operation": "winsorize"}
 ])
 
 # if __name__ == '__main__':

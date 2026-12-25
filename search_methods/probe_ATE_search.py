@@ -6,7 +6,8 @@ from typing import List, Callable, Set, Tuple, Optional, Dict
 import pandas as pd
 
 from utils import apply_data_preparations_seq, calculate_ate_linear_regression_lstsq, \
-    df_signature_fast, calculate_ate_with_uncertainty, get_fill_combinations, get_fill_options
+    df_signature_fast, calculate_ate_with_uncertainty, get_fill_combinations, get_fill_options, calculate_ate_dml, \
+    get_min_treatment_counts, check_positivity_retention
 
 
 class ProbManager:
@@ -109,7 +110,7 @@ class DuplicateDetector(ABC):
     """Strategy for detecting duplicate dataframes during search."""
 
     @abstractmethod
-    def add_if_new(self, df: pd.DataFrame, common_causes: List[str]) -> bool:
+    def add_if_new(self, df: pd.DataFrame, common_causes: List[str], used_families: List[Tuple[str, str]]) -> bool:
         """
         Check if df was seen. If NOT seen, register it and return True.
         If already seen, return False.
@@ -125,7 +126,7 @@ class DuplicateDetector(ABC):
 class NullDuplicateDetector(DuplicateDetector):
     """Brute-force: always considers states as new (never stores them)."""
 
-    def add_if_new(self, df: pd.DataFrame, common_causes: List[str]) -> bool:
+    def add_if_new(self, df: pd.DataFrame, common_causes: List[str], used_families: List[Tuple[str, str]]) -> bool:
         return True
 
     def reset(self, df: pd.DataFrame, common_causes: List[str]) -> None:
@@ -135,29 +136,41 @@ class NullDuplicateDetector(DuplicateDetector):
 class HashDuplicateDetector(DuplicateDetector):
     """Use fast hash signatures to detect duplicates."""
 
-    def __init__(self):
-        self.seen_dfs: Set[str] = set()
+    def __init__(self, func_prefixes: set[str], confounders: List[str]):
+        self.seen_dfs: Set[Tuple] = set()
+        self.func_prefixes = {f: i for i, f in enumerate(tuple(func_prefixes))}
+        # One bit per column; 'TABLE' is the column name of whole-table ops
+        self.col_masks = {c: 1 << i for i, c in enumerate(['TABLE', *confounders])}
 
-    def add_if_new(self, df: pd.DataFrame, common_causes: List[str]) -> bool:
-        # Signature is calculated ONLY ONCE per dataframe
+    def _make_key(self, df: pd.DataFrame, common_causes: List[str], used_families: List[Tuple[str, str]]) -> tuple:
         signature = df_signature_fast(df, common_causes)
-        if signature in self.seen_dfs:
+        families = [0] * len(self.func_prefixes)
+        for (f, c) in used_families:
+            if f in self.func_prefixes and c in self.col_masks:
+                families[self.func_prefixes[f]] |= self.col_masks[c]
+        return (signature,) + tuple(families)
+
+    def add_if_new(self, df: pd.DataFrame, common_causes: List[str], used_families: List[Tuple[str, str]]) -> bool:
+        # Signature is calculated ONLY ONCE per dataframe
+        key = self._make_key(df, common_causes, used_families)
+        if key in self.seen_dfs:
             return False
 
-        self.seen_dfs.add(signature)
+        self.seen_dfs.add(key)
         return True
 
     def reset(self, df: pd.DataFrame, common_causes: List[str]) -> None:
-        self.seen_dfs = {df_signature_fast(df, common_causes)}
+        key = self._make_key(df, common_causes, [])
+        self.seen_dfs = {key}
 
 
 class EqualityDuplicateDetector(DuplicateDetector):
     """Use dataframe equality checks to detect duplicates."""
 
-    def __init__(self):
+    def __init__(self, func_prefixes: set[str]):
         self.seen_dfs: List[pd.DataFrame] = []
 
-    def add_if_new(self, df: pd.DataFrame, common_causes: List[str]) -> bool:
+    def add_if_new(self, df: pd.DataFrame, common_causes: List[str], used_families: List[Tuple[str, str]]) -> bool:
         if any(df.equals(seen) for seen in self.seen_dfs):
             return False
 
@@ -174,7 +187,8 @@ class ProbeATESearch:
         self.use_restart = use_restart
         self.op_probs = op_probs
         self.is_brute = is_brute
-        self._duplicate_detector = self._create_duplicate_detector(is_brute, use_hash)
+        self.use_hash = use_hash
+        self._duplicate_detector = None
         self.transformations_dict = None  # Will be set during search
         self.F_elements = None
         self.whole_df_ops = None
@@ -182,14 +196,15 @@ class ProbeATESearch:
         self.fill_columns = None
         self.seq_ates_writer = seq_ates_writer
 
-    def _create_duplicate_detector(self, is_brute: bool, use_hash: bool) -> DuplicateDetector:
+    def _create_duplicate_detector(self, is_brute: bool, use_hash: bool, func_prefixes: set[str],
+                                   confounders: List[str]) -> DuplicateDetector:
         """Factory method to create the appropriate duplicate detector."""
         if is_brute:
             return NullDuplicateDetector()
         elif use_hash:
-            return HashDuplicateDetector()
+            return HashDuplicateDetector(func_prefixes, confounders)
         else:
-            return EqualityDuplicateDetector()
+            return EqualityDuplicateDetector(func_prefixes)
 
     def search(self, df: pd.DataFrame, common_causes: List[str], target_ate: float, epsilon: float,
                transformations_dict: dict[str, Callable], time_out_sec: int = 14400,
@@ -205,6 +220,9 @@ class ProbeATESearch:
         self.fill_columns = [col for col in df.columns if df[col].isna().any()]
         # Precompute function prefixes once at startup
         func_prefixes = {func_name: func_name.split("_")[0] for func_name in transformations_dict.keys()}
+        self._duplicate_detector = self._create_duplicate_detector(
+            self.is_brute, self.use_hash, set(func_prefixes.values()), common_causes
+        )
         df_ = df.copy()
 
         prob_manager = ProbManager(list(transformations_dict.keys()),
@@ -212,7 +230,7 @@ class ProbeATESearch:
                                    legal_fill_by_type=self.fill_by_type, col_types=self.col_types,
                                    fill_columns=self.fill_columns)
 
-        # baseline_ate = calculate_ate_linear_regression_lstsq(df_, 'treatment', 'outcome', common_causes)
+        min_counts = get_min_treatment_counts(df, treatment_col='treatment')
 
         if self.fill_columns:
             print(f'No start ate, there are {len(self.fill_columns)} columns with missing values')
@@ -261,19 +279,14 @@ class ProbeATESearch:
                     if any(func_prefixes[f_n] == curr_prefix for f_n, c in seq if c == col):
                         continue
 
-                    checked += 1
                     curr_df = apply_data_preparations_seq(df_, new_seq, transformations_dict)
-
-                    # Doesn't happen, shame to waste time on even checking an assert.
-                    # if curr_df.isna().any().any():
-                    #     # if not self._duplicate_detector.add_if_new(curr_df, common_causes):
-                    #     #     continue
-                    #     # bank[cost].append(new_seq)
-                    #     continue
+                    if not check_positivity_retention(curr_df, treatment_col='treatment', min_counts=min_counts):
+                        # Prune this pipeline path
+                        continue
+                    checked += 1
 
                     new_ate = calculate_ate_linear_regression_lstsq(curr_df, 'treatment', 'outcome', common_causes)
                     current_error = abs(new_ate - target_ate)
-
                     if self.seq_ates_writer is not None:
                         self.seq_ates_writer.writerow((new_seq, new_ate))
 
@@ -293,7 +306,8 @@ class ProbeATESearch:
                         return new_seq
 
                     # Skip if we've seen this state before
-                    if not self._duplicate_detector.add_if_new(curr_df, common_causes):
+                    used_families = [(func_prefixes[f_n], c) for f_n, c in new_seq if f_n in func_prefixes]
+                    if not self._duplicate_detector.add_if_new(curr_df, common_causes, used_families):
                         continue
 
                     bank[cost].append(new_seq)
@@ -338,7 +352,7 @@ class ProbeATESearch:
         best_init = None
         for fill_sequence, fill_cost in fill_methods:
             filled_df = apply_data_preparations_seq(df_, fill_sequence, self.transformations_dict)
-            if not self._duplicate_detector.add_if_new(filled_df, common_causes):  # OE on the fill sequences
+            if not self._duplicate_detector.add_if_new(filled_df, common_causes, []):  # OE on the fill sequences
                 continue
             new_ate = calculate_ate_linear_regression_lstsq(filled_df, 'treatment', 'outcome', common_causes)
             if fill_cost not in bank:
@@ -382,4 +396,4 @@ sequence is: {solution_seq}
         print(f"checked:\n{checked}", flush=True)
 
     def moves_under_cost(self, cost: int, prob_manager: 'ProbManager') -> List[str]:
-        return [f for (f,fcost) in prob_manager.costs.items() if fcost <= cost and not f[0].startswith('fill_')]
+        return [f for (f, fcost) in prob_manager.costs.items() if fcost <= cost and not f[0].startswith('fill_')]

@@ -7,7 +7,7 @@ from sklearn.model_selection import RandomizedSearchCV
 from sklearn.pipeline import Pipeline
 from sklearn.utils import check_random_state
 
-from data_loader import LalondeDataLoader, WalmartDataLoader, ACSDataLoader
+from data_loader import LalondeDataLoader, WalmartDataLoader, ACSDataLoader, IHDPDataLoader, TwinsDataLoader
 from experiments import largest_data_transformations, whole_df_ops, LEGAL_OPS_BY_TYPE, LEGAL_FILL_BY_TYPE
 from utils import calculate_ate_linear_regression_lstsq, apply_data_preparations_seq, get_fill_combinations
 
@@ -146,4 +146,6 @@ if __name__ == "__main__":
 
     # run_experiment(LalondeDataLoader().load_data(), 0, 50, data_transformations,whole_df_ops, LEGAL_OPS_BY_TYPE, LEGAL_FILL_BY_TYPE)
     # run_experiment(WalmartDataLoader().load_data(), 10133.08, 2533, data_transformations,whole_df_ops, LEGAL_OPS_BY_TYPE, LEGAL_FILL_BY_TYPE)
-    run_experiment(ACSDataLoader().load_data(), 18774, 1000, data_transformations,whole_df_ops, LEGAL_OPS_BY_TYPE, LEGAL_FILL_BY_TYPE)
+    # run_experiment(ACSDataLoader().load_data(), 18774, 1000, data_transformations,whole_df_ops, LEGAL_OPS_BY_TYPE, LEGAL_FILL_BY_TYPE)
+    # run_experiment(IHDPDataLoader().load_data(), 4.22, 0.05, data_transformations, whole_df_ops, LEGAL_OPS_BY_TYPE, LEGAL_FILL_BY_TYPE)
+    run_experiment(TwinsDataLoader().load_data(), -0.00459216, 0.00066199, data_transformations, whole_df_ops, LEGAL_OPS_BY_TYPE, LEGAL_FILL_BY_TYPE)

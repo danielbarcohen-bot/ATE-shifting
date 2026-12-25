@@ -211,6 +211,20 @@ def isolationForest(df, col) -> pd.DataFrame:
 
     return df_clean
 
+def iso_5pct(df, col) -> pd.DataFrame:
+    if df.empty:
+        return df
+    df_ = df.copy()
+    common_causes = df.columns.difference(["treatment", "outcome", "replica_id"], sort=False).tolist()
+    iso = IsolationForest(contamination=0.05, random_state=42)
+    df_['outlier_label'] = iso.fit_predict(df_[common_causes])
+    df_clean = df_[df_['outlier_label'] == 1].drop(columns=['outlier_label'])
+
+    if df_clean.empty:
+        return df
+
+    return df_clean
+
 
 def dropDuplicates(df, col) -> pd.DataFrame:
     df.drop_duplicates(inplace=True)  # TODO: filter columns somehow?
@@ -277,24 +291,29 @@ def get_moves_and_moveBit(
     counter = 0
     for f in transformations_names:
         group = f.split('_')[0]
+        if f in whole_table_ops:
+            if (group, 'TABLE') not in bit_map:
+                bit_map[(group, 'TABLE')] = counter
+                counter += 1
+            continue
         for c in common_causes:
             if (group, c) not in bit_map:
                 bit_map[(group, c)] = counter
                 counter += 1
 
-    # Pre-calculate moves: (func, col, bit_value)
-    # bit_value is 2^counter (e.g., 1, 2, 4, 8, 16...)
     fast_moves = []
     for f in transformations_names:
+        group = f.split('_')[0]
         if f in whole_table_ops:
-            fast_moves.append((f, 'TABLE', 0))
+            bit_pos = bit_map[(group, 'TABLE')]
+            fast_moves.append((f, 'TABLE', 1 << bit_pos))
             continue
         for c in common_causes:
             if f in ops_by_type[col_types[c]]:
-                group = f.split('_')[0]
                 bit_pos = bit_map[(group, c)]
                 fast_moves.append((f, c, 1 << bit_pos))
     return fast_moves
+
 
 
 def analyze_ate_search_space(seq_ates):
@@ -466,9 +485,9 @@ def calculate_ate_with_uncertainty(df: pd.DataFrame, treatment: str, outcome: st
 
 def calculate_ate_dml(df, outcome_col='outcome', treatment_col='treatment'):
     common_causes = df.columns.difference(["treatment", "outcome"], sort=False)
-    y = df[outcome_col].values
-    T = df[treatment_col].values
-    W = prepare_inference_matrix(df, common_causes).values  # df.drop(columns=[outcome_col, treatment_col]).values
+    y = df[outcome_col].values.astype(np.float64)
+    T = df[treatment_col].values.astype(np.float64)
+    W = prepare_inference_matrix(df, common_causes).values.astype(np.float64)
 
     is_outcome_binary = len(np.unique(y)) == 2
     dml_model = LinearDML(discrete_outcome=is_outcome_binary, discrete_treatment=True, random_state=42)
@@ -488,6 +507,54 @@ def calculate_ate_dr(df, outcome_col='outcome', treatment_col='treatment'):
 
     is_outcome_binary = len(np.unique(y)) == 2
 
-    dr_model = DRLearner(discrete_outcome=is_outcome_binary, random_state=42)
+    dr_model = DRLearner(min_propensity=0.05, discrete_outcome=is_outcome_binary, random_state=42)
     dr_model.fit(y, T, W=X)
     return dr_model.ate()
+
+def get_min_treatment_counts(
+    orig_df: pd.DataFrame,
+    treatment_col: str,
+    min_ratio: float = 0.05,
+    check_cols: list[str] | None = None
+) -> dict:
+    """
+    Run ONCE before search: computes minimum required row counts for each treatment value
+    (works for {0, 1}, {1, 2}, booleans, strings, or multi-valued treatments).
+    """
+    if check_cols is not None:
+        valid_mask = orig_df[check_cols].notna().all(axis=1)
+        t_series = orig_df.loc[valid_mask, treatment_col]
+    else:
+        t_series = orig_df[treatment_col].dropna()
+
+    orig_counts = t_series.value_counts().to_dict()
+    return {val: count * min_ratio for val, count in orig_counts.items()}
+
+
+def check_positivity_retention(
+    df: pd.DataFrame,
+    treatment_col: str,
+    min_counts: dict,
+    check_cols: list[str] | None = None
+) -> bool:
+    """
+    Fast generic check ensuring every original treatment group retains > min_ratio of its rows.
+    """
+    if df.empty:
+        return False
+
+    if check_cols is not None:
+        valid_mask = df[check_cols].notna().all(axis=1)
+        t_series = df.loc[valid_mask, treatment_col]
+    else:
+        t_series = df[treatment_col]
+
+    # Count current occurrences per treatment value
+    curr_counts = t_series.value_counts()
+
+    # Every original treatment value must be present and strictly above its 5% threshold
+    for val, min_req in min_counts.items():
+        if curr_counts.get(val, 0) <= min_req:
+            return False
+
+    return True

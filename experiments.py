@@ -8,7 +8,7 @@ from utils import bin_equal_frequency_2, fill_median, fill_mean, fill_mode, fill
     bin_equal_frequency_10, \
     bin_equal_frequency_5, bin_equal_width_5, bin_equal_width_2, bin_equal_width_10, min_max_norm, log_norm, \
     winsorize_aux, \
-    zscore_filter_3, IQR, isolationForest, dropDuplicates
+    zscore_filter_3, IQR, isolationForest, dropDuplicates, iso_5pct
 
 df_twins = TwinsDataLoader().load_data()
 df_lalonde = LalondeDataLoader().load_data()
@@ -43,9 +43,9 @@ prob_dict = {'fill_median': 0.09870099744838784,
              'bin_equal_frequency_5': 0.0040593829737879845, 'bin_equal_frequency_10': 0.002551612154952447,
              'bin_equal_width_2': 0.00023196474135931338, 'bin_equal_width_5': 0.0040593829737879845,
              'bin_equal_width_10': 0.001971700301554164, 'norm_min_max': 0.08988633727673394,
-             'norm_log': 0.06286244490837392, 'zscore_clip_3': 0.008234748318255625,
-             'zscore_filter_3': 0.008234748318255625, 'winsorize': 0.0016237531895151936, 'IQR': 0.030967292971468337,
-             'isolationForest': 0.005219206680584551, 'drop_duplicates': 0.13163999072141033}
+             'norm_log': 0.06286244490837392, 'zscore_clip_3': 0.00411737415,
+             'zscore_filter_3': 0.00411737415, 'winsorize': 0.0016237531895151936, 'IQR': 0.030967292971468337,
+             'isolationForest_auto': 0.00260960334, 'isolationForest_5pct': 0.00260960334, 'drop_duplicates': 0.13163999072141033}
 
 LEGAL_OPS_BY_TYPE = {
     'Numerical': ['bin_equal_frequency_2', 'zscore_clip_3', 'bin_equal_frequency_10', 'bin_equal_frequency_5',
@@ -64,7 +64,7 @@ LEGAL_FILL_BY_TYPE = {
     'Binary': ['fill_mode'],
 }
 
-whole_df_ops = ['isolationForest', 'drop_duplicates', 'fill_drop_na']
+whole_df_ops = ['isolationForest_auto', 'isolationForest_5pct', 'drop_duplicates', 'fill_drop_na']
 
 small_data_transformations_no_fill = {
     "zscore_clip_3": zscore_clip_3,
@@ -111,7 +111,8 @@ largest_data_transformations = {
     "zscore_filter_3": zscore_filter_3,
     "winsorize": winsorize_aux,
     "IQR": IQR,
-    "isolationForest": isolationForest,
+    "isolationForest_auto": isolationForest,
+    "isolationForest_5pct": iso_5pct,
     "drop_duplicates": dropDuplicates
 }
 
@@ -791,8 +792,8 @@ EXPERIMENTS = {
         "common_causes": df_IHDP_loaded.columns.difference(["treatment", "outcome"], sort=False).tolist(),
         "target_ate": 4.22,
         "epsilon": 0.05,
-        "max_length": 10,
-        "sequence_length": 4,
+        "max_length": 3,
+        "sequence_length": 3,
         "op_probs": prob_dict,
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE,
@@ -804,8 +805,8 @@ EXPERIMENTS = {
         "common_causes": df_twins_loaded.columns.difference(["treatment", "outcome"], sort=False).tolist(),
         "target_ate": -0.00459216,
         "epsilon": 0.00066199,
-        "max_length": 10,
-        "sequence_length": 4,
+        "max_length": 3,
+        "sequence_length": 2,
         "op_probs": prob_dict,
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE,

@@ -8,7 +8,8 @@ import pandas as pd
 
 from search_methods.probe_ATE_search import ProbManager
 from utils import apply_data_preparations_seq, \
-    calculate_ate_linear_regression_lstsq, get_moves_and_moveBit, get_fill_combinations
+    calculate_ate_linear_regression_lstsq, get_moves_and_moveBit, get_fill_combinations, get_min_treatment_counts, \
+    check_positivity_retention
 
 
 class BruteForceATESearch:
@@ -47,6 +48,8 @@ class BruteForceATESearch:
         i = 0
         transformations_dict_keys = transformations_dict.keys()
 
+        min_counts = get_min_treatment_counts(df, treatment_col='treatment')
+
         start_time = time.time()
         while len(Q) > 0:
             if time.time() - start_time > time_out_sec:
@@ -56,6 +59,10 @@ class BruteForceATESearch:
             # seq_arr, mask = Q.popleft()
             seq_arr = Q.popleft()
             curr_df = apply_data_preparations_seq(df_, seq_arr, transformations_dict)
+            if not check_positivity_retention(curr_df, treatment_col='treatment', min_counts=min_counts):
+                # Prune this pipeline path
+                continue
+
             new_ate = calculate_ate_linear_regression_lstsq(curr_df, 'treatment', 'outcome',
                                                             common_causes)
             seq_ates.append((seq_arr, new_ate))
@@ -71,8 +78,9 @@ class BruteForceATESearch:
                     break
 
             for func_name in transformations_dict_keys:
+                curr_prefix = func_prefixes[func_name]
                 if func_name in whole_df_ops:
-                    if any(f_n == func_name for f_n, c in seq_arr):
+                    if any(func_prefixes[f_n] == curr_prefix for f_n, c in seq_arr):
                         continue
                     try_count += 1
                     new_path = seq_arr + ((func_name, "TABLE"),)
@@ -83,7 +91,6 @@ class BruteForceATESearch:
                         if col_type is not None and func_name not in legal_ops_by_type.get(col_type, []):
                             continue  # illegal combo (e.g. normalize on a binary col) — skip
 
-                        curr_prefix = func_prefixes[func_name]
                         if any(func_prefixes[f_n] == curr_prefix for f_n, c in seq_arr if c == col):
                             continue
                         try_count += 1
@@ -104,8 +111,8 @@ class BruteForceATESearch:
                     f"""***\nFINISHED\nATE before: {base_line_ate}\nATE now is: {new_ate}\n***""",
                     flush=True)
                 print(f"Most probable sequence: {most_probable_sequence}")
-                print(
-                    f"probability of this sequence is: {np.max([prob_manager.get_sequence_probability(sequence) for sequence in reached_goal_sequences])}")
+                # print(
+                #     f"probability of this sequence is: {np.max([prob_manager.get_sequence_probability(sequence) for sequence in reached_goal_sequences])}")
             else:
                 print(f"No reached goal sequence")
         print(f"Execution time: {execution_time} seconds", flush=True)

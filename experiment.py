@@ -4,8 +4,9 @@ import numpy as np
 import pandas as pd
 
 from F_size_experiments import run_F_experiment
+from data_loader import IHDPDataLoader
 from prompts import SYSTEM_PROMPT_CLAUDE, create_compact_steering_prompt, create_few_shots_prompt, \
-    FEW_SHOT_EXAMPLE_LALONDE, DO_NOT_THINK, FEW_SHOT_EXAMPLE_IHDP
+    FEW_SHOT_EXAMPLE_LALONDE, DO_NOT_THINK, FEW_SHOT_EXAMPLE_IHDP, FEW_SHOT_EXAMPLE_ACS
 from search_methods.LLM_search import LLMSearch
 from search_methods.Random_search import RandomSearch
 from search_methods.brute_force_ATE_search import BruteForceATESearch
@@ -69,7 +70,7 @@ class Experiment:
                                                         fill_by_type=self.fill_by_type)
 
     def run_llm_zero_shot(self, with_COT=False):
-        curr_ate = calculate_ate_linear_regression_lstsq(self.df, 'treatment', 'outcome', self.common_causes)
+        curr_ate = calculate_ate_linear_regression_lstsq(self.df.dropna(), 'treatment', 'outcome', self.common_causes)
         prompt = create_compact_steering_prompt(self.df, curr_ate, self.target_ate, self.epsilon, 'treatment',
                                                 'outcome')
         if not with_COT:
@@ -81,10 +82,13 @@ class Experiment:
                                                               transformations_dict=self.transformations_dict)
 
     def run_llm_few_shot(self, with_COT=False):
-        curr_ate = calculate_ate_linear_regression_lstsq(self.df, 'treatment', 'outcome', self.common_causes, )
+        few_shots = [FEW_SHOT_EXAMPLE_IHDP, FEW_SHOT_EXAMPLE_LALONDE]
+        if self.df.equals(IHDPDataLoader().load_data()):
+            few_shots = [FEW_SHOT_EXAMPLE_ACS, FEW_SHOT_EXAMPLE_LALONDE]
+        curr_ate = calculate_ate_linear_regression_lstsq(self.df.dropna(), 'treatment', 'outcome', self.common_causes, )
         prompt = create_compact_steering_prompt(self.df, curr_ate, self.target_ate, self.epsilon, 'treatment',
                                                 'outcome', create_few_shots_prompt(
-                [FEW_SHOT_EXAMPLE_IHDP, FEW_SHOT_EXAMPLE_LALONDE]))
+                few_shots))
         if not with_COT:
             prompt = prompt + DO_NOT_THINK
         return LLMSearch(SYSTEM_PROMPT_CLAUDE, prompt).search(df=self.df, common_causes=self.common_causes,

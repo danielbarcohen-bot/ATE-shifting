@@ -7,7 +7,7 @@ import pandas as pd
 
 from utils import df_signature_fast, apply_data_preparations_seq, \
     calculate_ate_linear_regression_lstsq, get_moves_and_moveBit, calculate_ate_with_uncertainty, \
-    get_fill_combinations
+    get_fill_combinations, get_min_treatment_counts, check_positivity_retention
 
 
 def canonical(seq):
@@ -53,10 +53,11 @@ class OEATESearch:
                 num_prog_seen += 1
                 filled_df = apply_data_preparations_seq(df_, fill_sequence, transformations_dict)
                 filled_sig = df_signature_fast(filled_df, common_causes)
-                if filled_sig in seen_dfs:  #doing OE on the fill sequences
+                state_key = (filled_sig, 0)
+                if state_key in seen_dfs:
                     prune_count += 1
                     continue
-                seen_dfs.add(filled_sig)
+                seen_dfs.add(state_key)
                 Q.append((fill_sequence,0))
                 new_ate = calculate_ate_linear_regression_lstsq(filled_df, 'treatment', 'outcome',
                                                                 common_causes)
@@ -72,17 +73,19 @@ class OEATESearch:
             if seq_ates_writer is not None:
                 seq_ates_writer.writerow(((), baseline_ate))
             seen_dfs = set()
-            seen_dfs.add(df_signature_fast(df_, common_causes))
+            seen_dfs.add((df_signature_fast(df_, common_causes), 0))
             prune_count = 0
             num_prog_seen = 0
             smallest_distance_from_target = abs(baseline_ate - target_ate)
             best_init = ()
         solution_seq = None
-        # run_times = []
-        # run_times_pop = []
         Q_poped_num = 0
         fast_moves = get_moves_and_moveBit(common_causes, transformations_dict.keys(), whole_table_ops, col_types, ops_by_type)
         found_solution = False
+
+        min_counts = get_min_treatment_counts(
+            df, treatment_col='treatment'
+        )
 
         print("Init complete")
 
@@ -111,19 +114,25 @@ class OEATESearch:
                 if found_solution:
                     break
 
-                # col_type = col_types.get(col) if col_types else None
-                if func_name == "isolationForest" and any(f_n == "isolationForest" for f_n, c in seq_arr):
-                    continue
-                if func_name == "drop_duplicates" and any(f_n == "drop_duplicates" for f_n, c in seq_arr):
-                    continue
                 if mask & move_bit:
                     continue
                 # time_col_func_start = time.time()
-                num_prog_seen += 1
                 new_df = transformations_dict[func_name](curr_df.copy(), col)
-                df_new_signature = df_signature_fast(new_df, common_causes)
 
-                if df_new_signature in seen_dfs:
+                if not check_positivity_retention(
+                        new_df,
+                        treatment_col='treatment',
+                        min_counts=min_counts
+                ):
+                    continue
+
+                df_new_signature = df_signature_fast(new_df, common_causes)
+                new_mask = mask | move_bit
+                state_key = (df_new_signature, new_mask)
+
+                num_prog_seen += 1
+
+                if state_key in seen_dfs:
                     prune_count += 1
 
                 # if df hasnt been explored:
@@ -150,16 +159,11 @@ class OEATESearch:
                             print(f"Failed to calculate uncertainty:\n{e}")
                         found_solution = True
                         break
-                    seen_dfs.add(df_new_signature)
-                    new_mask = mask | move_bit
-
+                    seen_dfs.add(state_key)
                     Q.append((new_path, new_mask))
 
-                # time_col_func_end = time.time()
-                # run_times.append(time_col_func_end - time_col_func_start) #appears to be unused
 
-            end_pop_Q_time = time.time()
-            # run_times_pop.append(end_pop_Q_time - start_pop_Q_time) #this appears to be unused
+
         end_time = time.time()
         execution_time = end_time - start_time
         if solution_seq is None:

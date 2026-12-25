@@ -5,7 +5,7 @@ import pandas as pd
 
 from search_methods.probe_ATE_search import ProbManager
 from utils import apply_data_preparations_seq, calculate_ate_linear_regression_lstsq, \
-    calculate_ate_with_uncertainty, get_fill_combinations
+    calculate_ate_with_uncertainty, get_fill_combinations, get_min_treatment_counts, check_positivity_retention
 
 
 class GreedyATESearch:
@@ -39,6 +39,8 @@ class GreedyATESearch:
         start_time = time.time()
         sequence = (())
 
+        min_counts = get_min_treatment_counts(df, treatment_col='treatment')
+
         if needs_fill:
             sequence = max(fill_seqs,key=lambda x: x[1])[0]
             curr_df = apply_data_preparations_seq(df_, sequence, transformations_dict)
@@ -65,11 +67,23 @@ class GreedyATESearch:
             while op_index < len(operations):
                 func_name, col = operations[op_index]
                 op_index += 1
-                if col == 'TABLE':
-                    if any(f_n == func_name for f_n, c in sequence):
-                        continue  # whole-df op already used
-                elif any(f_n.split("_")[0] == func_name.split("_")[0] for f_n, c in sequence if c == col):
-                    continue  # same op family already applied to this column
+                if any(f_n.split("_")[0] == func_name.split("_")[0] for f_n, c in sequence if c == col):
+                    continue  # same op family already applied to this column / TABLE
+
+                candidate_sequence = sequence + ((func_name, col),)
+
+                candidate_df = apply_data_preparations_seq(
+                    df_, candidate_sequence, transformations_dict
+                )
+
+                # Positivity retention check
+                if not check_positivity_retention(
+                        candidate_df,
+                        treatment_col='treatment',
+                        min_counts=min_counts
+                ):
+                    continue
+
                 selected = (func_name, col)
                 break
 
