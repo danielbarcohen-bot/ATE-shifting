@@ -1,0 +1,19 @@
+Starting [basic] EXP47, type=brute, run 3/3 (Task 47)
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+base_line_ate: 3.928671750872713
+***
+FINISHED
+ATE before: 3.928671750872713
+ATE now is: 4.181815501612187
+sequence is: (('bin_equal_frequency_2', 'x1'), ('bin_equal_frequency_5', 'x2'), ('isolationForest_auto', 'TABLE'))
+***
+Execution time: 359.75366473197937 seconds
+popped 11366 from Q
+checked 772199 combinations

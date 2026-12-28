@@ -23,7 +23,7 @@ if __name__ == '__main__':
     raw = io.BufferedWriter(io.FileIO(seq_ates_path, "a"))
     with io.TextIOWrapper(raw, encoding="utf-8", newline="", write_through=True) as out:
         seq_ates_writer = csv.writer(out)
-        whole_table_ops = ['isolationForest', 'drop_duplicates']
+        whole_table_ops = ['isolationForest_auto', 'isolationForest_5pct', 'drop_duplicates']
         add_random_walks(df, common_causes, largest_data_transformations, whole_table_ops, seq_ates_writer, seen_sequences,
                          LEGAL_OPS_BY_TYPE, num_iterations=num_iterations)
 

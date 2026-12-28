@@ -45,7 +45,54 @@ prob_dict = {'fill_median': 0.09870099744838784,
              'bin_equal_width_10': 0.001971700301554164, 'norm_min_max': 0.08988633727673394,
              'norm_log': 0.06286244490837392, 'zscore_clip_3': 0.00411737415,
              'zscore_filter_3': 0.00411737415, 'winsorize': 0.0016237531895151936, 'IQR': 0.030967292971468337,
-             'isolationForest_auto': 0.00260960334, 'isolationForest_5pct': 0.00260960334, 'drop_duplicates': 0.13163999072141033}
+             'isolationForest_auto': 0.00260960334, 'isolationForest_5pct': 0.00260960334,
+             'drop_duplicates': 0.13163999072141033}
+
+transition_probs = {'START': {'discretization': 0.03641346906812842,
+           'duplicates': 0.4177760375880971,
+           'normalization': 0.42482380579483164,
+           'outlier': 0.12098668754894283},
+ 'discretization': {'discretization': 0.7916666666666666,
+                    'duplicates': 0.013888888888888888,
+                    'normalization': 0.125,
+                    'outlier': 0.06944444444444445},
+ 'duplicates': {'discretization': 0.006234413965087282,
+                'duplicates': 0.7917705735660848,
+                'normalization': 0.09600997506234414,
+                'outlier': 0.1059850374064838},
+ 'normalization': {'discretization': 0.009615384615384616,
+                   'duplicates': 0.03983516483516483,
+                   'normalization': 0.9189560439560439,
+                   'outlier': 0.03159340659340659},
+ 'outlier': {'discretization': 0.004032258064516129,
+             'duplicates': 0.10887096774193548,
+             'normalization': 0.24596774193548387,
+             'outlier': 0.6411290322580645}}
+
+op_to_family = {'fill_median': 'missing',
+ 'fill_mode': 'missing',
+ 'fill_mean': 'missing',
+ 'fill_drop_na': 'missing',
+ 'fill_all_mean_mode': 'missing',
+ 'fill_all_mean_median': 'missing',
+ 'fill_all_median_mode': 'missing',
+ 'fill_all_median_median': 'missing',
+ 'bin_equal_frequency_2': 'discretization',
+ 'bin_equal_frequency_5': 'discretization',
+ 'bin_equal_frequency_10': 'discretization',
+ 'bin_equal_width_2': 'discretization',
+ 'bin_equal_width_5': 'discretization',
+ 'bin_equal_width_10': 'discretization',
+ 'norm_min_max': 'normalization',
+ 'norm_log': 'normalization',
+ 'zscore_clip_3': 'outlier',
+ 'zscore_filter_3': 'outlier',
+ 'winsorize': 'outlier',
+ 'IQR': 'outlier',
+ 'isolationForest_auto': 'outlier',
+ 'isolationForest_5pct': 'outlier',
+ 'drop_duplicates': 'duplicates'}
+
 
 LEGAL_OPS_BY_TYPE = {
     'Numerical': ['bin_equal_frequency_2', 'zscore_clip_3', 'bin_equal_frequency_10', 'bin_equal_frequency_5',
@@ -975,7 +1022,8 @@ EXPERIMENTS = {
         "df": pd.concat([df_twins_loaded.assign(replica_id=i)
                          for i in range(k)], ignore_index=True),
         "transformations_dict": largest_data_transformations,
-        "common_causes": df_twins_loaded.columns.difference(["treatment", "outcome", "replica_id"], sort=False).tolist(),
+        "common_causes": df_twins_loaded.columns.difference(["treatment", "outcome", "replica_id"],
+                                                            sort=False).tolist(),
         "target_ate": -0.00459216,
         "epsilon": 0.00066199,
         "max_length": 10,
@@ -1000,7 +1048,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 39,
-        "solution_sequence": (('zscore_clip_3', 'age'), ('bin_equal_frequency_10', 'age'), ('drop_duplicates', 'TABLE'), ('bin_equal_frequency_2', 'education'), ('isolationForest', 'TABLE')),
+        "solution_sequence": (('zscore_clip_3', 'age'), ('bin_equal_frequency_10', 'age'), ('drop_duplicates', 'TABLE'), ('bin_equal_frequency_2', 'education'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1017,7 +1065,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 40,
-        "solution_sequence": (('IQR', 'education'), ('zscore_filter_3', 'age'), ('bin_equal_frequency_5', 'age'), ('drop_duplicates', 'TABLE'), ('bin_equal_frequency_2', 'education'), ('isolationForest', 'TABLE')),
+        "solution_sequence":  (('IQR', 'education'), ('zscore_filter_3', 'age'), ('bin_equal_frequency_5', 'age'), ('drop_duplicates', 'TABLE'), ('bin_equal_frequency_2', 'education'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1034,7 +1082,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 51,
-        "solution_sequence": (('zscore_clip_3', 'age'), ('bin_equal_frequency_10', 'age'), ('drop_duplicates', 'TABLE'), ('bin_equal_frequency_2', 'education'), ('isolationForest', 'TABLE')),
+        "solution_sequence":  (('IQR', 'education'), ('zscore_filter_3', 'age'), ('bin_equal_frequency_5', 'age'), ('drop_duplicates', 'TABLE'), ('bin_equal_frequency_2', 'education'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1051,7 +1099,8 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 41,
-        "solution_sequence": (('norm_log', 'education'), ('bin_equal_width_2', 'education'), ('isolationForest', 'TABLE')),
+        "solution_sequence": (('norm_log', 'education'), ('bin_equal_width_2', 'education'),
+                              ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1068,7 +1117,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 42,
-        "solution_sequence": (('bin_equal_frequency_5', 'education'), ('norm_log', 'education'), ('isolationForest', 'TABLE')),
+        "solution_sequence": (('bin_equal_frequency_5', 'education'), ('norm_log', 'education'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1085,7 +1134,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 43,
-        "solution_sequence": (('bin_equal_frequency_5', 'education'), ('norm_log', 'education'), ('isolationForest', 'TABLE')),
+        "solution_sequence": (('bin_equal_frequency_5', 'education'), ('norm_log', 'education'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1102,7 +1151,9 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 44,
-        "solution_sequence": (('bin_equal_width_5', 'sqft_basement'), ('bin_equal_frequency_10', 'sqft_living'), ('bin_equal_frequency_2', 'yr_built'), ('bin_equal_frequency_2', 'sqft_lot15'), ('bin_equal_frequency_2', 'grade'), ('bin_equal_frequency_2', 'bedrooms')),
+        "solution_sequence": (('bin_equal_width_5', 'sqft_basement'), ('bin_equal_frequency_10', 'sqft_living'),
+                              ('bin_equal_frequency_2', 'yr_built'), ('bin_equal_frequency_2', 'sqft_lot15'),
+                              ('bin_equal_frequency_2', 'grade'), ('bin_equal_frequency_2', 'bedrooms')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1119,7 +1170,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 45,
-        "solution_sequence": (('zscore_clip_3', 'sqft_basement'), ('bin_equal_frequency_10', 'sqft_living'), ('IQR', 'sqft_basement'), ('IQR', 'bedrooms'), ('bin_equal_width_5', 'sqft_living15'), ('bin_equal_frequency_5', 'yr_built')),
+        "solution_sequence": (('bin_equal_frequency_5', 'yr_built'), ('IQR', 'bedrooms'), ('norm_log', 'grade'), ('bin_equal_width_5', 'sqft_basement'), ('bin_equal_frequency_10', 'sqft_living'), ('bin_equal_frequency_5', 'sqft_living15')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1136,7 +1187,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 46,
-        "solution_sequence": (('bin_equal_frequency_5', 'yr_built'), ('IQR', 'bedrooms'), ('bin_equal_width_5', 'sqft_living15'), ('bin_equal_width_5', 'sqft_basement'), ('bin_equal_frequency_10', 'sqft_living')),
+        "solution_sequence": (('bin_equal_frequency_5', 'yr_built'), ('IQR', 'bedrooms'), ('norm_log', 'grade'), ('bin_equal_width_5', 'sqft_basement'), ('bin_equal_frequency_10', 'sqft_living'), ('bin_equal_frequency_5', 'sqft_living15')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1153,7 +1204,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 52,
-        "solution_sequence": (('IQR', 'x4'), ('zscore_filter_3', 'x5'), ('isolationForest', 'TABLE')),
+        "solution_sequence": (('IQR', 'x4'), ('zscore_filter_3', 'x5'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1170,7 +1221,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 53,
-        "solution_sequence":(('IQR', 'x4'), ('zscore_filter_3', 'x5'), ('isolationForest', 'TABLE')) ,
+        "solution_sequence": (('bin_equal_frequency_5', 'x3'), ('bin_equal_frequency_2', 'x5'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1187,7 +1238,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 54,
-        "solution_sequence": (('norm_log', 'x3'), ('bin_equal_width_5', 'x6'), ('isolationForest', 'TABLE')),
+        "solution_sequence": (('norm_log', 'x3'), ('bin_equal_width_5', 'x6'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE
 
@@ -1204,7 +1255,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 55,
-        "solution_sequence":(('fill_drop_na', 'TABLE'), ('zscore_filter_3', 'cigar6'), ('isolationForest', 'TABLE')),
+        "solution_sequence": (('fill_drop_na', 'TABLE'), ('zscore_filter_3', 'cigar6'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE,
         "legal_fill_by_type": LEGAL_FILL_BY_TYPE
@@ -1222,7 +1273,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 56,
-        "solution_sequence":(('fill_drop_na', 'TABLE'), ('zscore_filter_3', 'cigar6'), ('isolationForest', 'TABLE')),
+        "solution_sequence": (('fill_drop_na', 'TABLE'), ('zscore_filter_3', 'cigar6'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE,
         "legal_fill_by_type": LEGAL_FILL_BY_TYPE
@@ -1240,7 +1291,7 @@ EXPERIMENTS = {
         "op_probs": prob_dict,
         "i": k,
         'seed': 57,
-        "solution_sequence": (('fill_drop_na', 'TABLE'), ('zscore_filter_3', 'cigar6'), ('isolationForest', 'TABLE')),
+        "solution_sequence": (('fill_drop_na', 'TABLE'), ('zscore_filter_3', 'cigar6'), ('isolationForest_auto', 'TABLE')),
         "whole_df_ops": whole_df_ops,
         "legal_ops_by_type": LEGAL_OPS_BY_TYPE,
         "legal_fill_by_type": LEGAL_FILL_BY_TYPE

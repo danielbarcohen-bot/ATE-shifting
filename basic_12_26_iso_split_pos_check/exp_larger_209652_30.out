@@ -1,0 +1,17 @@
+Starting [basic] EXP35, type=brute, run 1/3 (Task 30)
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+base_line_ate: 61567.67406853471
+
+
+*** TIMED OUT!! ***
+
+Execution time: 14400.006741523743 seconds
+popped 517926 from Q
+checked 82478671 combinations

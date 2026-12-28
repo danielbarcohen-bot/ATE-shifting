@@ -13,7 +13,7 @@ from search_methods.brute_force_ATE_search import BruteForceATESearch
 from search_methods.greedy_ATE_search import GreedyATESearch
 from search_methods.probe_ATE_search import ProbeATESearch, ProbManager
 from utils import calculate_ate_linear_regression_lstsq
-from experiments import whole_df_ops, LEGAL_OPS_BY_TYPE, LEGAL_FILL_BY_TYPE, prob_dict
+from experiments import whole_df_ops, LEGAL_OPS_BY_TYPE, LEGAL_FILL_BY_TYPE, prob_dict, transition_probs, op_to_family
 
 
 class Experiment:
@@ -36,7 +36,7 @@ class Experiment:
                                             epsilon=self.epsilon,
                                             transformations_dict=self.transformations_dict,
                                             whole_df_ops=self.whole_df_ops, legal_ops_by_type=self.legal_ops_by_type,
-                                                        fill_by_type=self.fill_by_type)
+                                            fill_by_type=self.fill_by_type)
 
     def run_prune(self):
         return ProbeATESearch(use_restart=False).search(df=self.df, common_causes=self.common_causes,
@@ -58,7 +58,17 @@ class Experiment:
                                        epsilon=self.epsilon,
                                        transformations_dict=self.transformations_dict,
                                        whole_df_ops=self.whole_df_ops, legal_ops_by_type=self.legal_ops_by_type,
-                                                        fill_by_type=self.fill_by_type) #TODO: if send op_probs and ignore it can print the "not adjusted" prob better
+                                       fill_by_type=self.fill_by_type)  # TODO: if send op_probs and ignore it can print the "not adjusted" prob better
+
+    def run_probe_bigram(self):
+        return ProbeATESearch(transition_probs=transition_probs, op_to_family=op_to_family).search(df=self.df,
+                                                                                                   common_causes=self.common_causes,
+                                                                                                   target_ate=self.target_ate,
+                                                                                                   epsilon=self.epsilon,
+                                                                                                   transformations_dict=self.transformations_dict,
+                                                                                                   whole_df_ops=self.whole_df_ops,
+                                                                                                   legal_ops_by_type=self.legal_ops_by_type,
+                                                                                                   fill_by_type=self.fill_by_type)
 
     def run_probe_no_hash(self):
         return ProbeATESearch(use_hash=False).search(df=self.df, common_causes=self.common_causes,
@@ -67,7 +77,7 @@ class Experiment:
                                                      transformations_dict=self.transformations_dict,
                                                      whole_df_ops=self.whole_df_ops,
                                                      legal_ops_by_type=self.legal_ops_by_type,
-                                                        fill_by_type=self.fill_by_type)
+                                                     fill_by_type=self.fill_by_type)
 
     def run_llm_zero_shot(self, with_COT=False):
         curr_ate = calculate_ate_linear_regression_lstsq(self.df.dropna(), 'treatment', 'outcome', self.common_causes)
@@ -118,14 +128,16 @@ class RandomExperiment:
                              legal_fill_by_type=LEGAL_FILL_BY_TYPE, col_types=df.attrs.get('col_types', None),
                              fill_columns=[col for col in df.columns if df[col].isna().any()])
             return pm.get_sequence_probability(sequence)
+
         ates = []
         probs = []
         for _ in range(10):
             seq, ate = RandomSearch().search(df=self.df, transformations_dict=self.transformations_dict,
                                              common_causes=self.common_causes, sequence_length=self.sequence_length,
-                                             legal_ops_by_type=self.legal_ops_by_type, whole_table_ops=self.whole_df_ops)
+                                             legal_ops_by_type=self.legal_ops_by_type,
+                                             whole_table_ops=self.whole_df_ops)
             print(seq)
-            ates.append(ate)#.item())
+            ates.append(ate)  # .item())
             probs.append(get_prob(self.df, seq, self.transformations_dict, prob_dict, self.common_causes))
 
             if abs(ate - self.target_ate) < self.epsilon:
@@ -156,6 +168,17 @@ class ProbabilitiesExperiment(Experiment):
                                                                                 legal_ops_by_type=self.legal_ops_by_type,
                                                                                 fill_by_type=self.fill_by_type)
 
+    def run_probe_no_restart_bigram(self):
+        return ProbeATESearch(use_restart=False, op_probs=self.op_probs, transition_probs=transition_probs,
+                              op_to_family=op_to_family).search(df=self.df,
+                                                                common_causes=self.common_causes,
+                                                                target_ate=self.target_ate,
+                                                                epsilon=self.epsilon,
+                                                                transformations_dict=self.transformations_dict,
+                                                                whole_df_ops=self.whole_df_ops,
+                                                                legal_ops_by_type=self.legal_ops_by_type,
+                                                                fill_by_type=self.fill_by_type)
+
     def run_probe_no_restart_no_hash(self):
         return ProbeATESearch(use_restart=False, op_probs=self.op_probs, use_hash=False).search(df=self.df,
                                                                                                 common_causes=self.common_causes,
@@ -164,7 +187,7 @@ class ProbabilitiesExperiment(Experiment):
                                                                                                 transformations_dict=self.transformations_dict,
                                                                                                 whole_df_ops=self.whole_df_ops,
                                                                                                 legal_ops_by_type=self.legal_ops_by_type,
-                                                                                fill_by_type=self.fill_by_type)
+                                                                                                fill_by_type=self.fill_by_type)
 
     def run_probe(self):
         return ProbeATESearch(op_probs=self.op_probs).search(df=self.df, common_causes=self.common_causes,
@@ -173,7 +196,17 @@ class ProbabilitiesExperiment(Experiment):
                                                              transformations_dict=self.transformations_dict,
                                                              whole_df_ops=self.whole_df_ops,
                                                              legal_ops_by_type=self.legal_ops_by_type,
-                                                                                fill_by_type=self.fill_by_type)
+                                                             fill_by_type=self.fill_by_type)
+
+    def run_probe_bigram(self):
+        return ProbeATESearch(op_probs=self.op_probs, transition_probs=transition_probs,
+                              op_to_family=op_to_family).search(df=self.df, common_causes=self.common_causes,
+                                                                target_ate=self.target_ate,
+                                                                epsilon=self.epsilon,
+                                                                transformations_dict=self.transformations_dict,
+                                                                whole_df_ops=self.whole_df_ops,
+                                                                legal_ops_by_type=self.legal_ops_by_type,
+                                                                fill_by_type=self.fill_by_type)
 
     def run_probe_no_hash(self):
         return ProbeATESearch(op_probs=self.op_probs, use_hash=False).search(df=self.df,
@@ -183,7 +216,7 @@ class ProbabilitiesExperiment(Experiment):
                                                                              transformations_dict=self.transformations_dict,
                                                                              whole_df_ops=self.whole_df_ops,
                                                                              legal_ops_by_type=self.legal_ops_by_type,
-                                                                                fill_by_type=self.fill_by_type)
+                                                                             fill_by_type=self.fill_by_type)
 
     def run_probe_brute(self):
         return ProbeATESearch(op_probs=self.op_probs, use_restart=False, is_brute=True).search(df=self.df,
@@ -193,7 +226,18 @@ class ProbabilitiesExperiment(Experiment):
                                                                                                transformations_dict=self.transformations_dict,
                                                                                                whole_df_ops=self.whole_df_ops,
                                                                                                legal_ops_by_type=self.legal_ops_by_type,
-                                                                                fill_by_type=self.fill_by_type)
+                                                                                               fill_by_type=self.fill_by_type)
+
+    def run_probe_brute_bigram(self):
+        return ProbeATESearch(op_probs=self.op_probs, use_restart=False, is_brute=True,
+                              transition_probs=transition_probs, op_to_family=op_to_family).search(df=self.df,
+                                                                                                   common_causes=self.common_causes,
+                                                                                                   target_ate=self.target_ate,
+                                                                                                   epsilon=self.epsilon,
+                                                                                                   transformations_dict=self.transformations_dict,
+                                                                                                   whole_df_ops=self.whole_df_ops,
+                                                                                                   legal_ops_by_type=self.legal_ops_by_type,
+                                                                                                   fill_by_type=self.fill_by_type)
 
     def run_greedy(self):
         return GreedyATESearch(self.op_probs, self.max_length).search(df=self.df, common_causes=self.common_causes,
@@ -202,7 +246,7 @@ class ProbabilitiesExperiment(Experiment):
                                                                       transformations_dict=self.transformations_dict,
                                                                       whole_df_ops=self.whole_df_ops,
                                                                       legal_ops_by_type=self.legal_ops_by_type,
-                                                                                legal_fill_by_type=self.fill_by_type)
+                                                                      legal_fill_by_type=self.fill_by_type)
 
     def run_brute_prob(self):
         return BruteForceATESearch(self.op_probs).search(df=self.df, common_causes=self.common_causes,
@@ -211,7 +255,7 @@ class ProbabilitiesExperiment(Experiment):
                                                          transformations_dict=self.transformations_dict,
                                                          whole_df_ops=self.whole_df_ops,
                                                          legal_ops_by_type=self.legal_ops_by_type,
-                                                        fill_by_type=self.fill_by_type)
+                                                         fill_by_type=self.fill_by_type)
 
 
 class FExperiment(Experiment):

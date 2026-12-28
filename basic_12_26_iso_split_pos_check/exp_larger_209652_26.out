@@ -1,0 +1,24 @@
+Starting [basic] EXP28, type=probe_probs_no_restart, run 3/3 (Task 26)
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+START ATE IS: 8774.433204759567
+***
+FINISHED
+ATE before: 8774.433204759567
+ATE now is: 18347.48521611017
+sequence is: (('bin_equal_frequency_5', 'education'), ('norm_log', 'education'), ('isolationForest_auto', 'TABLE'))
+***
+Execution time: 14744.425 sec
+distances from ATE (with time):
+[(9999.566795240433, 0), (3723.43918322649, 0.5292418003082275), (3723.4391832145047, 6.205233097076416), (2592.8944329332426, 7.4345762729644775), (2086.071306508289, 92.84693813323975), (1992.9098164185707, 684.4971737861633), (1733.6203181320016, 867.3171572685242), (1720.9634639995784, 990.7904658317566), (1410.2984298839547, 994.2543241977692), (1068.0397304178805, 7089.115650177002), (426.51478388983014, 14743.996849298477)]
+probability of this sequence is: 2.1466813242295595e-07
+uncertainty:
+{'ate': 18347.48521611017, 'ci': (17208.932648144964, 19486.037784075375)}
+checked:
+3949

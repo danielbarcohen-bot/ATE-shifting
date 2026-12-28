@@ -1,0 +1,29 @@
+Starting [basic] EXP48, type=probe_probs_with_restart, run 2/3 (Task 73)
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+No start ate, there are 37 columns with missing values
+2053 options to fill missing
+PROBE TRIGGERED! Error reduced from 0.002 to 0.001 (ATE went to -0.005782384498702643).
+2053 options to fill missing
+PROBE TRIGGERED! Error reduced from 0.001 to 0.001 (ATE went to -0.005289594037257635).
+2053 options to fill missing
+***
+FINISHED
+ATE before: N/A
+ATE now is: -0.005212348435477137
+sequence is: (('fill_drop_na', 'TABLE'), ('zscore_filter_3', 'cigar6'), ('isolationForest_auto', 'TABLE'))
+***
+Execution time: 10200.597 sec
+distances from ATE (with time):
+[(0.0017959109146261547, 0), (0.001795910914361939, 15.511448621749878), (0.0011902244987026436, 239.45205426216125), (0.0017959109146261547, 2098.8764085769653), (0.0011902244987026436, 2101.9492540359497), (0.0011902244986515412, 2741.534391641617), (0.0011902244984248554, 2751.5223903656006), (0.0011902244979563178, 2779.2070417404175), (0.00118901268068754, 3303.205056667328), (0.0011762492086113885, 3308.0721950531006), (0.001143529002682441, 3633.2001690864563), (0.0010863182321028007, 3667.483208656311), (0.0006974340372576356, 8757.56334066391), (0.0017959109146261547, 10165.156984329224), (0.0011902244987026436, 10166.706754207611), (0.0006974340372576356, 10197.986641168594), (0.0006201884354771377, 10200.596535921097)]
+(REAL, NOT adjusted by restarts) probability of this sequence is: 7.70255328056141e-08
+uncertainty:
+{'ate': -0.005212348435477137, 'ci': (-0.0077395171788172765, -0.0026851796921369985)}
+checked:
+2218

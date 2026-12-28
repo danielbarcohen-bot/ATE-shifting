@@ -1,0 +1,17 @@
+Starting [basic] EXP48, type=probe_probs_no_restart, run 1/3 (Task 69)
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+loaded cached data
+No start ate, there are 37 columns with missing values
+2053 options to fill missing
+
+
+*** TIMED OUT!! ***
+
+distances from ATE (with time):
+[(0.0017959109146261547, 0), (0.001795910914361939, 14.380563974380493), (0.0011902244987026436, 221.54119610786438), (0.0011902244986515412, 4545.068617582321), (0.0011902244984248554, 4903.052790880203), (0.0011902244979563178, 5802.231043815613), (0.00118901268068754, 10993.018796682358), (0.0011762492086113885, 11136.899344682693), (0.001143529002682441, 12854.972508907318), (0.0010863182321028007, 12871.79849267006)]
